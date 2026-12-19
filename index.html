@@ -384,6 +384,18 @@ nav button.on::before{content:'';position:absolute;top:0;width:26px;height:3px;b
 #toast{position:fixed;bottom:calc(var(--tab) + 18px);left:50%;transform:translate(-50%,20px);background:#1B2534;border:1px solid var(--line);color:#DDE6F1;padding:9px 16px;border-radius:22px;font-size:11.5px;font-weight:700;opacity:0;transition:.28s;z-index:90;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
+
+<style id="fix-rtl-overflow">
+html,body{width:100%;max-width:100%;overflow-x:hidden!important}
+body{position:relative}
+#app,main,.wrap,.hero,.card,.comp,.match,.row,section{max-width:100%;box-sizing:border-box}
+header{gap:8px;padding-left:10px;padding-right:10px}
+header .brand{gap:7px;overflow:hidden}
+header .brand .mk{width:28px;height:28px;border-radius:9px}
+header .brand b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .brand small{font-size:9.5px}
+::-webkit-scrollbar{width:0;height:0;display:none}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="fl-logo" viewBox="0 0 512 512"><defs><linearGradient id="flbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4D5E"/><stop offset="1" stop-color="#8E0E1E"/></linearGradient><radialGradient id="flglow" cx="50%" cy="26%" r="72%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".30"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs><rect width="512" height="512" rx="116" fill="url(#flbg)"/><rect width="512" height="512" rx="116" fill="url(#flglow)"/><circle cx="256.0" cy="250.0" r="130.0" fill="#F2FFF7"/><polygon points="256.00,206.00 297.85,236.40 281.86,285.60 230.14,285.60 214.15,236.40" fill="#C1121F"/><line x1="256.0" y1="206.0" x2="256.0" y2="120.0" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="297.8" y1="236.4" x2="379.6" y2="209.8" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="281.9" y1="285.6" x2="332.4" y2="355.2" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="230.1" y1="285.6" x2="179.6" y2="355.2" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="214.2" y1="236.4" x2="132.4" y2="209.8" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><polygon points="329.24,149.20 345.22,198.39 303.38,228.79 261.53,198.39 277.51,149.20" fill="#C1121F"/><polygon points="374.50,288.50 332.66,318.91 290.81,288.50 306.79,239.31 358.52,239.31" fill="#C1121F"/><polygon points="256.00,374.60 214.15,344.20 230.14,295.00 281.86,295.00 297.85,344.20" fill="#C1121F"/><polygon points="137.50,288.50 153.48,239.31 205.21,239.31 221.19,288.50 179.34,318.91" fill="#C1121F"/><polygon points="182.76,149.20 234.49,149.20 250.47,198.39 208.62,228.79 166.78,198.39" fill="#C1121F"/><circle cx="256.0" cy="250.0" r="130.0" fill="none" stroke="#F2FFF7" stroke-width="10"/><circle cx="402" cy="110" r="33" fill="#FFFFFF" stroke="#1A0206" stroke-width="9"/></symbol></svg>
@@ -958,9 +970,9 @@ var DESIGN = (location.search.match(/design=([ab])/) || [])[1] || 'a';
 document.documentElement.setAttribute('data-design', DESIGN);
 function hideSplash(){
   if (splashDone || KEEP_SPLASH) return; splashDone = true;
-  setTimeout(function(){ $('splash').className = 'hide'; }, 350);
+  setTimeout(function(){ $('splash').className = 'hide'; }, 200);
 }
-setTimeout(hideSplash, 3200);
+setTimeout(hideSplash, 1200);
 if (KEEP_SPLASH) {
   var TM = (location.search.match(/[?&]t=(\d+)/) || [])[1];
   if (TM != null) {
