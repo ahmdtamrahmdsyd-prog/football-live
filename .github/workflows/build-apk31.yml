@@ -1,0 +1,106 @@
+
+name: Build official APK v31
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the Android project
+        run: |
+          F=$(ls ci/payload-*.b64 | sort -V | tail -1)
+          echo "payload: $F"
+          base64 -d "$F" | tar xz -C .
+      - name: Fetch the build tools (icons, patches, worker)
+        run: |
+          set -e
+          curl -sL --retry 3 https://football-live-twn.pages.dev/build/icons31.tar.gz -o /tmp/tools.tar.gz
+          tar xzf /tmp/tools.tar.gz -C .
+          ls -l tools
+          ls -l res
+      - name: Start from the APK copy, time the first paint, resize for the keyboard
+        run: |
+          python3 tools/patch25.py
+          python3 tools/patch_paint.py
+          python3 tools/patch30.py
+          python3 tools/patch31.py
+      - name: Background page refresh worker
+        run: |
+          set -e
+          cp tools/KoraPageWorker.java app/src/main/java/com/mohmed/kora/KoraPageWorker.java
+          python3 - <<'PY'
+          p = 'app/build.gradle'
+          s = open(p).read()
+          if 'androidx.work:work-runtime' not in s:
+              s = s.replace("dependencies {", "dependencies {\n    implementation 'androidx.work:work-runtime:2.9.1'", 1)
+          open(p, 'w').write(s)
+          m = 'app/src/main/java/com/mohmed/kora/MainActivity.java'
+          s = open(m).read()
+          if 'KoraPageWorker.schedule' not in s:
+              s = s.replace('                FirebaseBootstrap.init(MainActivity.this);',
+                            '                FirebaseBootstrap.init(MainActivity.this);\n                KoraPageWorker.schedule(MainActivity.this);', 1)
+          open(m, 'w').write(s)
+          print('gradle + worker wired')
+          PY
+      - name: Notification large icon = the new crown logo
+        run: |
+          python3 - <<'PATCHEOF'
+          import re
+          p = 'app/src/main/java/com/mohmed/kora/KoraMessagingService.java'
+          s = open(p).read()
+          s = re.sub(r'\n[ \t]*if \(iconUrl != null && !iconUrl\.isEmpty\(\)\) [{]\n(?:.*\n)*?[ \t]*[}]\n', '\n', s)
+          s = s.replace('R.mipmap.ic_launcher', 'R.drawable.ic_notif_logo')
+          open(p, 'w').write(s)
+          print('notification icon patched')
+          PATCHEOF
+      - name: Build
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/FOOTBALL-LIVE.apk
+          sha256sum out/FOOTBALL-LIVE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/FOOTBALL-LIVE.apk
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot a phone and test the chat keyboard
+        id: emu
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2
+          script: curl -sL https://football-live-twn.pages.dev/build/emu31.sh -o /tmp/t.sh && bash /tmp/t.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-proof-31
+          path: shots
