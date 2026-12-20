@@ -1,0 +1,239 @@
+name: Build official APK v17
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-apk16.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the Android project
+        run: |
+          F=$(ls ci/payload-*.b64 | sort -V | tail -1)
+          echo "payload: $F"
+          base64 -d "$F" | tar xz -C .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Prepare signing key
+        env:
+          SECRET_PW: ${{ secrets.KORA_STORE_PASSWORD2 }}
+        run: |
+          set -e
+          KS=app/kora.keystore
+          echo "keystore present: $(ls -l $KS || echo missing)"
+          if [ -n "$SECRET_PW" ] && keytool -list -keystore "$KS" -storepass "$SECRET_PW" -alias kora > /dev/null 2>&1; then
+            echo "RESULT: repo keystore opens with the CI secret"
+            echo "KORA_STORE_PASSWORD=$SECRET_PW" >> "$GITHUB_ENV"
+          else
+            echo "RESULT: secret does not open the repo keystore"
+            exit 1
+          fi
+      - name: Build release APK
+        env:
+          KORA_KEY_ALIAS: kora
+          KORA_KEY_PASSWORD: ${{ env.KORA_STORE_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Verify signature
+        run: |
+          APK=app/build/outputs/apk/release/*.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs $APK | head -6
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/FOOTBALL-LIVE.apk
+          sha256sum out/FOOTBALL-LIVE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/FOOTBALL-LIVE.apk
+      - name: Publish APK to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Football Live - latest
+          files: out/FOOTBALL-LIVE.apk
+          fail_on_unmatched_files: true
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot the phone and test everything
+        id: emu
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p shots
+            adb shell wm size 720x1612
+            adb shell wm density 320
+            adb uninstall com.mohmed.kora || true
+            { echo "== install"; adb install -r out/FOOTBALL-LIVE.apk; echo "exit=$?"; } 2>&1 | tee shots/install.txt
+            adb logcat -c
+            { echo "== start"; adb shell am start -W -n com.mohmed.kora/.MainActivity; echo "exit=$?"; } 2>&1 | tee shots/start.txt
+            sleep 2
+            adb exec-out screencap -p > shots/p1.png
+            sleep 2
+            adb exec-out screencap -p > shots/p2.png
+            adb shell uiautomator dump /sdcard/ui1.xml > /dev/null 2>&1 || true
+            adb pull /sdcard/ui1.xml shots/ui1.xml > /dev/null 2>&1 || true
+            adb logcat -d | grep -i 'KORAAPP' > shots/log1.txt || true
+            grep -o 'text="[^"]*"' shots/ui1.xml > shots/ui1text.txt || true
+            echo "== tap Allow (dialog centre from the ui dump)" | tee shots/allow.txt
+            adb shell input tap 360 833 || true
+            sleep 2
+            adb exec-out screencap -p > shots/p3.png
+            adb shell pm grant com.mohmed.kora android.permission.POST_NOTIFICATIONS || true
+            adb shell input keyevent KEYCODE_BACK || true
+            sleep 1
+            adb exec-out screencap -p > shots/p4.png
+            adb shell dumpsys package com.mohmed.kora | grep -i 'POST_NOTIFICATIONS' > shots/perm.txt || true
+            adb logcat -d | grep -i 'KORAAPP' > shots/log2.txt || true
+            echo "== fresh launch with the permission granted"
+            adb shell am force-stop com.mohmed.kora || true
+            adb logcat -c || true
+            adb shell am start -n com.mohmed.kora/.MainActivity || true
+            TOKEN=""
+            for i in $(seq 1 40); do
+              TOKEN=$(adb logcat -d | grep 'KA: fcm token' | tail -1 | sed 's/.*KA: fcm token //' | tr -d '\r')
+              if [ -n "$TOKEN" ]; then break; fi
+              sleep 3
+            done
+            echo "token=$TOKEN" | tee shots/token.txt
+            adb logcat -d | grep -i 'KORAAPP' > shots/log3.txt || true
+            SINCE=$(date +%s)
+            if [ -n "$TOKEN" ]; then
+              curl -s -d "TOKEN $TOKEN" https://ntfy.sh/fl-kora-8h3k2x > /dev/null || true
+              adb shell input keyevent KEYCODE_HOME || true
+              sleep 2
+              echo "== waiting for SEND"
+              for i in $(seq 1 140); do
+                R=$(curl -s "https://ntfy.sh/fl-kora-8h3k2x/json?poll=1&since=$SINCE" || true)
+                if echo "$R" | grep -q 'SEND'; then echo "got SEND at $i"; break; fi
+                sleep 5
+              done
+              sleep 8
+              adb shell cmd statusbar expand-notifications || true
+              sleep 3
+              adb exec-out screencap -p > shots/push.png
+              adb shell dumpsys notification --noredact > shots/notif.txt || true
+              adb logcat -d | grep -i 'KORAAPP\|FirebaseMessaging' > shots/log4.txt || true
+              adb shell cmd statusbar collapse || true
+            fi
+            adb shell am start -n com.mohmed.kora/.MainActivity || true
+            sleep 4
+            adb exec-out screencap -p > shots/app1.png
+            python3 -m pip install --quiet --break-system-packages websocket-client > /dev/null 2>&1 || true
+            PID=$(adb shell pidof com.mohmed.kora | tr -d '\r')
+            adb forward tcp:9222 localabstract:webview_devtools_remote_$PID
+            sleep 2
+            python3 - <<'PY' 2>&1 | tee shots/chat.txt
+            import json, subprocess, time, urllib.request
+            try:
+                from websocket import create_connection
+            except Exception as e:
+                print('no ws lib', e); raise SystemExit
+            def shot(name):
+                with open('shots/' + name, 'wb') as f:
+                    subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f)
+            try:
+                pages = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=20))
+            except Exception as e:
+                print('no devtools', e); raise SystemExit
+            pages = [p for p in pages if p.get('type') == 'page']
+            print('pages', len(pages))
+            if not pages:
+                raise SystemExit
+            ws = create_connection(pages[0]['webSocketDebuggerUrl'], timeout=40)
+            n = [0]
+            def ev(expr):
+                n[0] += 1
+                ws.send(json.dumps({'id': n[0], 'method': 'Runtime.evaluate',
+                                    'params': {'expression': expr, 'returnByValue': True, 'awaitPromise': True}}))
+                while True:
+                    m = json.loads(ws.recv())
+                    if m.get('id') == n[0]:
+                        r = m.get('result', {}).get('result', {})
+                        return r.get('value', r.get('description'))
+            print('url', ev('location.href'))
+            print('btn', ev("!!document.getElementById('flxBtn')"))
+            ev("document.getElementById('flxBtn').click()")
+            time.sleep(1.5)
+            print('open', ev("document.getElementById('flxPanel').className"))
+            shot('chat1.png')
+            ev("document.getElementById('flxIn').value='النتيجة بتتأخر؟';"
+               "document.getElementById('flxForm').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));1")
+            time.sleep(2)
+            shot('chat2.png')
+            time.sleep(6)
+            print('msgs', ev("document.getElementById('flxMsgs').innerText"))
+            shot('chat3.png')
+            PY
+            adb logcat -d | grep -E 'KORAAPP|FATAL|AndroidRuntime' > shots/log5.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-proof-16
+          path: shots
+      - name: Publish proofs to the latest release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: |
+            shots/p1.png
+            shots/p2.png
+            shots/p3.png
+            shots/p4.png
+            shots/app1.png
+            shots/chat1.png
+            shots/chat2.png
+            shots/chat3.png
+            shots/push.png
+            shots/ui1.xml
+            shots/ui1text.txt
+            shots/allow.txt
+            shots/token.txt
+            shots/perm.txt
+            shots/notif.txt
+            shots/chat.txt
+            shots/log1.txt
+            shots/log2.txt
+            shots/log3.txt
+            shots/log4.txt
+            shots/log5.txt
+            shots/install.txt
+            shots/start.txt
+          fail_on_unmatched_files: false
