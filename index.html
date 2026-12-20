@@ -211,11 +211,20 @@ html[data-design="b"] .ticker{display:block}
 .hero::after{content:'';position:absolute;inset:-40% -30% auto auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,59,78,.30),transparent 65%);pointer-events:none}
 .hero .hcomp{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;color:#FFB3BA;letter-spacing:.2px}
 .hero .hcomp img{width:16px;height:16px;object-fit:contain}
-.hero .hrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:14px}
+.hero .hrow{display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto auto auto;align-items:center;justify-items:center;gap:7px 8px;margin-top:14px}
+.hero .hrow .hc{width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}
+.hero .hrow .hn{font-size:13px;font-weight:800;text-align:center;line-height:1.25;max-width:100%}
+.hero .hrow .hc,.hero .hrow .hn,.hero .hrow .hsv{min-width:0}
+.hero .hrow .hc{grid-row:1}
+.hero .hrow .hn{grid-row:2}
+.hero .hrow .hsv{grid-row:3}
+.hero .hrow .h{grid-column:1}
+.hero .hrow .a{grid-column:3}
+.hero .hrow .hm{grid-column:2;grid-row:1 / span 3;align-self:center}
 .hero .ht{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0}
 .hero .ht img{width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}
 .hero .ht b{font-size:13px;font-weight:800;text-align:center;line-height:1.25}
-.hero .hm{text-align:center}
+.hero .hm{text-align:center;justify-self:center}
 .hero .hs{font-size:34px;font-weight:900;letter-spacing:2px;direction:ltr;font-variant-numeric:tabular-nums}
 .hero .hv{font-size:12px;font-weight:800;color:#FFB3BA;margin-top:2px}
 .hero .hv.live{color:#FF6B7F;display:inline-flex;align-items:center;gap:5px;background:rgba(255,59,92,.14);padding:3px 9px;border-radius:9px}
@@ -929,13 +938,15 @@ function renderHero(list){
   if (g.isHomeAwayInverted) { var _t = h; h = a; a = _t; } // the source flags a few games as flipped
   var started = g.statusGroup === 3 || g.statusGroup === 4;
   var sc = started ? '' : hhmm(g.startTime, g);
-  var hHeroSc = started ? '<span class="hsv">' + (h.score >= 0 ? h.score : 0) + '</span>' : '';
-  var aHeroSc = started ? '<span class="hsv">' + (a.score >= 0 ? a.score : 0) + '</span>' : '';
+  var hHeroSc = started ? '<span class="hsv h">' + (h.score >= 0 ? h.score : 0) + '</span>' : '';
+  var aHeroSc = started ? '<span class="hsv a">' + (a.score >= 0 ? a.score : 0) + '</span>' : '';
   box.innerHTML = '<div class="hcomp"><img src="' + IMG_C + c.id + '.png" alt="">' + esc(c.name || '') + '</div>' +
     '<div class="hrow">' +
-      '<div class="ht"><img src="' + IMG_T + h.id + '.png" alt=""><b>' + esc(h.name || '') + '</b>' + hHeroSc + '</div>' +
+      '<img class="hc h" src="' + IMG_T + h.id + '.png" alt="">' +
+      '<b class="hn h">' + esc(h.name || '') + '</b>' + hHeroSc +
       '<div class="hm">' + (sc ? '<div class="hs time">' + sc + '</div>' : '') + (!started && cairoHint(g) ? '<div class="tzline">' + cairoHint(g) + '</div>' : '') + (st.live ? '<div class="hv live"><i></i><span dir="ltr" data-gid="' + g.id + '">' + liveClock(g) + '</span></div>' : '<div class="hv">' + esc(st.text || 'لم تبدأ') + '</div>') + '</div>' +
-      '<div class="ht">' + aHeroSc + '<img src="' + IMG_T + a.id + '.png" alt=""><b>' + esc(a.name || '') + '</b></div>' +
+      '<img class="hc a" src="' + IMG_T + a.id + '.png" alt="">' +
+      '<b class="hn a">' + esc(a.name || '') + '</b>' + aHeroSc +
     '</div>';
 }
 function renderTicker(list){
