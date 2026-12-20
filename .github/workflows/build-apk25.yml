@@ -1,0 +1,197 @@
+name: Build official APK v25
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the Android project
+        run: |
+          F=$(ls ci/payload-*.b64 | sort -V | tail -1)
+          echo "payload: $F"
+          base64 -d "$F" | tar xz -C .
+      - name: Fetch the build tools (icons, patches, worker)
+        run: |
+          set -e
+          curl -sL --retry 3 https://football-live-twn.pages.dev/build/icons25.tar.gz -o /tmp/tools.tar.gz
+          tar xzf /tmp/tools.tar.gz -C .
+          ls -l tools
+          ls -l res
+      - name: Always start from the copy inside the APK, and time the first paint
+        run: python3 tools/patch25.py
+      - name: Background page refresh worker
+        run: |
+          set -e
+          cp tools/KoraPageWorker.java app/src/main/java/com/mohmed/kora/KoraPageWorker.java
+          python3 - <<'PY'
+          p = 'app/build.gradle'
+          s = open(p).read()
+          if 'androidx.work:work-runtime' not in s:
+              s = s.replace("dependencies {", "dependencies {\n    implementation 'androidx.work:work-runtime:2.9.1'", 1)
+          open(p, 'w').write(s)
+          m = 'app/src/main/java/com/mohmed/kora/MainActivity.java'
+          s = open(m).read()
+          if 'KoraPageWorker.schedule' not in s:
+              s = s.replace('                FirebaseBootstrap.init(MainActivity.this);',
+                            '                FirebaseBootstrap.init(MainActivity.this);\n                KoraPageWorker.schedule(MainActivity.this);', 1)
+          open(m, 'w').write(s)
+          print('gradle + worker wired')
+          PY
+          grep -n "work-runtime" app/build.gradle
+          grep -n "KoraPageWorker.schedule" app/src/main/java/com/mohmed/kora/MainActivity.java
+      - name: Drop the big picture icon from the notification
+        run: |
+          python3 - <<'PATCHEOF'
+          import re
+          p = 'app/src/main/java/com/mohmed/kora/KoraMessagingService.java'
+          s = open(p).read()
+          s = re.sub(r'\n[ \t]*Bitmap large = BitmapFactory\.decodeResource\([^;]*\);\n[ \t]*if \(large != null\) b\.setLargeIcon\(large\);', '', s)
+          s = re.sub(r'\n[ \t]*if \(iconUrl != null && !iconUrl\.isEmpty\(\)\) \{{\n(?:.*\n)*?[ \t]*\}}\n', '\n', s)
+          assert 'setLargeIcon' not in s, 'largeIcon still present'
+          open(p, 'w').write(s)
+          print('patched: no setLargeIcon')
+          PATCHEOF
+      - name: New app icons
+        run: |
+          set -e
+          cp -r res/. app/src/main/res/
+          cat app/src/main/res/values/colors_icons.xml
+          ls -l app/src/main/res/mipmap-xxxhdpi
+      - name: Round icon in the manifest
+        run: |
+          python3 - <<'PY'
+          p = 'app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          if 'android:roundIcon' not in s:
+              s = s.replace('android:icon="@mipmap/ic_launcher"',
+                            'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"', 1)
+          open(p, 'w').write(s)
+          print('roundIcon ok')
+          PY
+          grep -n "roundIcon" app/src/main/AndroidManifest.xml
+      - name: Sync the live page and fonts into the APK
+        run: |
+          set -e
+          mkdir -p app/src/main/assets/fonts
+          curl -sL --retry 3 https://football-live-twn.pages.dev/ -o app/src/main/assets/index.html
+          for f in cairo-arabic cairo-latin; do
+            curl -sL --retry 3 "https://football-live-twn.pages.dev/fonts/$f.woff2" -o "app/src/main/assets/fonts/$f.woff2"
+          done
+          rm -f app/src/main/assets/fonts/inter-latin.woff2
+          test -s app/src/main/assets/index.html
+          sha256sum app/src/main/assets/index.html | cut -d' ' -f1 > app/src/main/assets/version.txt
+          ls -l app/src/main/assets app/src/main/assets/fonts
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Prepare signing key
+        env:
+          SECRET_PW: ${{ secrets.KORA_STORE_PASSWORD2 }}
+        run: |
+          set -e
+          KS=app/kora.keystore
+          if [ -n "$SECRET_PW" ] && keytool -list -keystore "$KS" -storepass "$SECRET_PW" -alias kora > /dev/null 2>&1; then
+            echo "KORA_STORE_PASSWORD=$SECRET_PW" >> "$GITHUB_ENV"
+          else
+            echo "secret does not open the keystore"; exit 1
+          fi
+      - name: Build release APK
+        env:
+          KORA_KEY_ALIAS: kora
+          KORA_KEY_PASSWORD: ${{ env.KORA_STORE_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Verify signature
+        run: |
+          APK=app/build/outputs/apk/release/*.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs $APK | head -6
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/FOOTBALL-LIVE.apk
+          sha256sum out/FOOTBALL-LIVE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/FOOTBALL-LIVE.apk
+      - name: Publish APK to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Football Live - latest
+          files: out/FOOTBALL-LIVE.apk
+          fail_on_unmatched_files: true
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot a weak phone and test everything
+        id: emu
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2
+          script: echo "IyEvdXNyL2Jpbi9lbnYgYmFzaAojIEVtdWxhdG9yIGNoZWNrcyB2MjU6IGNvbGQgc3RhcnQgb24gYSB3ZWFrIHBob25lICgyIGNvcmVzIC8gMkdCKSwgdGhlIG5ldyBsYXVuY2hlcgojIGljb24sIHRoZSBzdXBwb3J0IGNoYXQgZnJvbSB0aGUgdGVzdCBwYWdlIGluc2lkZSB0aGUgYXBwLCBhbmQgdGhlIGJhY2tncm91bmQgd29ya2VyLgpzZXQgK2UKCm1rZGlyIC1wIHNob3RzCmFkYiBzaGVsbCB3bSBzaXplIDcyMHgxNjEyCmFkYiBzaGVsbCB3bSBkZW5zaXR5IDMyMAphZGIgdW5pbnN0YWxsIGNvbS5tb2htZWQua29yYQoKeyBlY2hvICI9PSBpbnN0YWxsIjsgYWRiIGluc3RhbGwgLXIgb3V0L0ZPT1RCQUxMLUxJVkUuYXBrOyBlY2hvICJleGl0PSQ/IjsgfSAyPiYxIHwgdGVlIHNob3RzL2luc3RhbGwudHh0CnNoYTI1NnN1bSBvdXQvRk9PVEJBTEwtTElWRS5hcGsgfCB0ZWUgc2hvdHMvYXBrLnR4dAoKZWNobyAiPT0gZnJlc2ggcGhvbmUiCmFkYiBzaGVsbCBwbSBjbGVhciBjb20ubW9obWVkLmtvcmEKc2xlZXAgMwoKZWNobyAiPT0gY29sZCBzdGFydCBvbiBhIHdpcGVkIHBob25lIgphZGIgbG9nY2F0IC1jCmFkYiBzaGVsbCBhbSBzdGFydCAtbiBjb20ubW9obWVkLmtvcmEvLk1haW5BY3Rpdml0eSB8IHRlZSBzaG90cy9zdGFydC50eHQKZm9yIGkgaW4gMSAyIDMgNCA1IDYgNyA4OyBkbwogIGFkYiBleGVjLW91dCBzY3JlZW5jYXAgLXAgPiBzaG90cy9jb2xkJGkucG5nCmRvbmUKYWRiIGV4ZWMtb3V0IHNjcmVlbmNhcCAtcCA+IHNob3RzL3AxLnBuZwpweXRob24zIC0gPDwnUFknID4gc2hvdHMvY29sZHN0YXJ0LnR4dCAyPiYxCmltcG9ydCByZSwgc3VicHJvY2VzcwpvdXQgPSBzdWJwcm9jZXNzLnJ1bihbJ2FkYicsICdsb2djYXQnLCAnLWQnXSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlKS5zdGRvdXQKa2VlcCA9ICgnS0E6IGxvYWRpbmcnLCAnS0E6IGZpcnN0IHBhaW50JywgJ0tBOiBwYWdlIGZpbmlzaGVkJywgJ0tBOiBzZXJ2ZScsICdLQTogd29ya2VyJykKbGluZXMgPSBbbCBmb3IgbCBpbiBvdXQuc3BsaXRsaW5lcygpIGlmIGFueShrIGluIGwgZm9yIGsgaW4ga2VlcCldCmZvciBsIGluIGxpbmVzOgogICAgcHJpbnQobFs6MTUwXSkKbSA9IFtsIGZvciBsIGluIGxpbmVzIGlmICdmaXJzdCBwYWludCBtcz0nIGluIGxdCmlmIG06CiAgICBwcmludCgnRklSU1RfUEFJTlQgJyArIG1bMF0uc3BsaXQoJ2ZpcnN0IHBhaW50IG1zPScpWzFdLnNwbGl0KClbMF0pCmVsc2U6CiAgICBwcmludCgnTk9fRklSU1RfUEFJTlRfTElORScpClBZCmNhdCBzaG90cy9jb2xkc3RhcnQudHh0CgplY2hvICI9PSBob21lIHNjcmVlbiBpY29uIgphZGIgc2hlbGwgaW5wdXQga2V5ZXZlbnQgS0VZQ09ERV9IT01FCnNsZWVwIDIKYWRiIGV4ZWMtb3V0IHNjcmVlbmNhcCAtcCA+IHNob3RzL2hvbWUucG5nCgplY2hvICI9PSBvcGVuIHRoZSBhcHAgYWdhaW4gYW5kIGRyaXZlIHRoZSBjaGF0IGZyb20gdGhlIHRlc3QgcGFnZSIKYWRiIHNoZWxsIGFtIHN0YXJ0IC1uIGNvbS5tb2htZWQua29yYS8uTWFpbkFjdGl2aXR5CnNsZWVwIDEyCmFkYiBleGVjLW91dCBzY3JlZW5jYXAgLXAgPiBzaG90cy9hcHAxLnBuZwpQSUQ9JChhZGIgc2hlbGwgcGlkb2YgY29tLm1vaG1lZC5rb3JhIHwgdHIgLWQgJ1xyJykKZWNobyAicGlkPSRQSUQiCmFkYiBmb3J3YXJkIHRjcDo5MjIyIGxvY2FsYWJzdHJhY3Q6d2Vidmlld19kZXZ0b29sc19yZW1vdGVfJFBJRApweXRob24zIC1tIHBpcCBpbnN0YWxsIC0tcXVpZXQgLS1icmVhay1zeXN0ZW0tcGFja2FnZXMgd2Vic29ja2V0LWNsaWVudCA+IC9kZXYvbnVsbCAyPiYxCnB5dGhvbjMgLSA8PCdQWScgMj4mMSB8IHRlZSBzaG90cy9jaGF0LnR4dAppbXBvcnQganNvbiwgc3VicHJvY2VzcywgdGltZSwgdXJsbGliLnJlcXVlc3QKZnJvbSB3ZWJzb2NrZXQgaW1wb3J0IGNyZWF0ZV9jb25uZWN0aW9uCmRlZiBzaG90KG5hbWUpOgogICAgd2l0aCBvcGVuKCdzaG90cy8nICsgbmFtZSwgJ3diJykgYXMgZjoKICAgICAgICBzdWJwcm9jZXNzLnJ1bihbJ2FkYicsICdleGVjLW91dCcsICdzY3JlZW5jYXAnLCAnLXAnXSwgc3Rkb3V0PWYpCnBhZ2VzID0gW3AgZm9yIHAgaW4ganNvbi5sb2FkKHVybGxpYi5yZXF1ZXN0LnVybG9wZW4oJ2h0dHA6Ly8xMjcuMC4wLjE6OTIyMi9qc29uJywgdGltZW91dD0yMCkpIGlmIHAuZ2V0KCd0eXBlJykgPT0gJ3BhZ2UnXQpwcmludCgncGFnZXM6JywgbGVuKHBhZ2VzKSkKaWYgbm90IHBhZ2VzOgogICAgcmFpc2UgU3lzdGVtRXhpdAp3cyA9IGNyZWF0ZV9jb25uZWN0aW9uKHBhZ2VzWzBdWyd3ZWJTb2NrZXREZWJ1Z2dlclVybCddLCB0aW1lb3V0PTQwKQpuID0gWzBdCmRlZiBldihleHByKToKICAgIG5bMF0gKz0gMQogICAgd3Muc2VuZChqc29uLmR1bXBzKHsnaWQnOiBuWzBdLCAnbWV0aG9kJzogJ1J1bnRpbWUuZXZhbHVhdGUnLAogICAgICAgICAgICAgICAgICAgICAgICAncGFyYW1zJzogeydleHByZXNzaW9uJzogZXhwciwgJ3JldHVybkJ5VmFsdWUnOiBUcnVlLCAnYXdhaXRQcm9taXNlJzogVHJ1ZX19KSkKICAgIHdoaWxlIFRydWU6CiAgICAgICAgbSA9IGpzb24ubG9hZHMod3MucmVjdigpKQogICAgICAgIGlmIG0uZ2V0KCdpZCcpID09IG5bMF06CiAgICAgICAgICAgIHIgPSBtLmdldCgncmVzdWx0Jywge30pLmdldCgncmVzdWx0Jywge30pCiAgICAgICAgICAgIHJldHVybiByLmdldCgndmFsdWUnLCByLmdldCgnZGVzY3JpcHRpb24nKSkKcHJpbnQoJ3N0YXJ0IHVybDonLCBldignbG9jYXRpb24uaHJlZicpKQpldigibG9jYXRpb24uaHJlZj0naHR0cHM6Ly9mb290YmFsbC1saXZlLXR3bi5wYWdlcy5kZXYvY2hhdC10ZXN0JyIpCnRpbWUuc2xlZXAoOCkKcHJpbnQoJ3Rlc3QgdXJsOicsIGV2KCdsb2NhdGlvbi5ocmVmJykpClIgPSAiZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2ZsdjRIb3N0JykgJiYgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2ZsdjRIb3N0Jykuc2hhZG93Um9vdCIKcHJpbnQoJ2hvc3Q6JywgZXYoIiEhZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2ZsdjRIb3N0JykiKSkKcHJpbnQoJ2J0biByZWN0OicsIGV2KCIoZnVuY3Rpb24oKXt2YXIgYj0lcy5xdWVyeVNlbGVjdG9yKCcuYnRuJykuZ2V0Qm91bmRpbmdDbGllbnRSZWN0KCk7cmV0dXJuIEpTT04uc3RyaW5naWZ5KFtNYXRoLnJvdW5kKGIubGVmdCksTWF0aC5yb3VuZChiLnRvcCksTWF0aC5yb3VuZChiLndpZHRoKSxNYXRoLnJvdW5kKGIuaGVpZ2h0KV0pfSkoKSIgJSBSKSkKcHJpbnQoJ2hpdCB0ZXN0OicsIGV2KCIoZnVuY3Rpb24oKXt2YXIgYj0lcy5xdWVyeVNlbGVjdG9yKCcuYnRuJyk7dmFyIHI9Yi5nZXRCb3VuZGluZ0NsaWVudFJlY3QoKTt2YXIgZWw9ZG9jdW1lbnQuZWxlbWVudEZyb21Qb2ludChyLmxlZnQrci53aWR0aC8yLHIudG9wK3IuaGVpZ2h0LzIpO3JldHVybiBlbD9lbC50YWdOYW1lKycuJytlbC5jbGFzc05hbWU6J25vbmUnfSkoKSIgJSBSKSkKc2hvdCgnY2hhdDAucG5nJykKZXYoIiVzLnF1ZXJ5U2VsZWN0b3IoJy5idG4nKS5jbGljaygpIiAlIFIpCnRpbWUuc2xlZXAoMikKcHJpbnQoJ3BhbmVsOicsIGV2KCIlcy5xdWVyeVNlbGVjdG9yKCcucGFuZWwnKS5jbGFzc05hbWUiICUgUikpCnNob3QoJ2NoYXQxLnBuZycpCmV2KCIoZnVuY3Rpb24oKXt2YXIgcj0lczt2YXIgaT1yLnF1ZXJ5U2VsZWN0b3IoJy5pbnAnKTtpLnZhbHVlPSfYp9mE2YbYqtmK2KzYqSDYqNiq2KrYo9iu2LHYnyc7aS5kaXNwYXRjaEV2ZW50KG5ldyBFdmVudCgnaW5wdXQnLHtidWJibGVzOnRydWV9KSk7ci5xdWVyeVNlbGVjdG9yKCcuc25kJykuY2xpY2soKTtyZXR1cm4gMX0pKCkiICUgUikKdGltZS5zbGVlcCgyKQpzaG90KCdjaGF0Mi5wbmcnKQp0aW1lLnNsZWVwKDgpCnByaW50KCdtZXNzYWdlczonLCBldigiJXMucXVlcnlTZWxlY3RvcignLm1zJykuaW5uZXJUZXh0IiAlIFIpKQpzaG90KCdjaGF0My5wbmcnKQpQWQphZGIgbG9nY2F0IC1kIHwgZ3JlcCAtaSBLT1JBQVBQID4gc2hvdHMvbG9nMi50eHQKCmVjaG8gIj09IHdvcmtlciIKYWRiIHNoZWxsIGNtZCBqb2JzY2hlZHVsZXIgcnVuIC1mIGNvbS5tb2htZWQua29yYSAxID4gc2hvdHMvd29ya2VyLnR4dCAyPiYxCnNsZWVwIDEyCmFkYiBsb2djYXQgLWQgfCBncmVwIC1pICdLQTogd29ya2VyJyA+PiBzaG90cy93b3JrZXIudHh0CmNhdCBzaG90cy93b3JrZXIudHh0CgphZGIgZXhlYy1vdXQgc2NyZWVuY2FwIC1wID4gc2hvdHMvYXBwMi5wbmcKZWNobyAiPT0gZG9uZSIKZXhpdCAwCg==" | base64 -d > /tmp/t.sh && bash /tmp/t.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-proof-25
+          path: shots
+      - name: Publish proofs to the latest release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: |
+            shots/cold1.png
+            shots/cold2.png
+            shots/cold3.png
+            shots/cold4.png
+            shots/cold5.png
+            shots/cold6.png
+            shots/cold7.png
+            shots/cold8.png
+            shots/coldstart.txt
+            shots/home.png
+            shots/p1.png
+            shots/app1.png
+            shots/app2.png
+            shots/chat0.png
+            shots/chat1.png
+            shots/chat2.png
+            shots/chat3.png
+            shots/chat.txt
+            shots/worker.txt
+            shots/log2.txt
+            shots/install.txt
+            shots/start.txt
+            shots/apk.txt
+          fail_on_unmatched_files: false
