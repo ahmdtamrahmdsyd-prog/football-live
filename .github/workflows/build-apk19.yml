@@ -1,0 +1,130 @@
+name: Build official APK v19
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-apk19.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the Android project
+        run: |
+          F=$(ls ci/payload-*.b64 | sort -V | tail -1)
+          echo "payload: $F"
+          base64 -d "$F" | tar xz -C .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Prepare signing key
+        env:
+          SECRET_PW: ${{ secrets.KORA_STORE_PASSWORD2 }}
+        run: |
+          set -e
+          KS=app/kora.keystore
+          if [ -n "$SECRET_PW" ] && keytool -list -keystore "$KS" -storepass "$SECRET_PW" -alias kora > /dev/null 2>&1; then
+            echo "RESULT: repo keystore opens with the CI secret"
+            echo "KORA_STORE_PASSWORD=$SECRET_PW" >> "$GITHUB_ENV"
+          else
+            echo "RESULT: secret does not open the repo keystore"
+            exit 1
+          fi
+      - name: Build release APK
+        env:
+          KORA_KEY_ALIAS: kora
+          KORA_KEY_PASSWORD: ${{ env.KORA_STORE_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Verify signature
+        run: |
+          APK=app/build/outputs/apk/release/*.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs $APK | head -6
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/FOOTBALL-LIVE.apk
+          sha256sum out/FOOTBALL-LIVE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/FOOTBALL-LIVE.apk
+      - name: Publish APK to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Football Live - latest
+          files: out/FOOTBALL-LIVE.apk
+          fail_on_unmatched_files: true
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot the phone and test everything
+        id: emu
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "IyEvdXNyL2Jpbi9lbnYgYmFzaAojIFJ1bnMgaW5zaWRlIHRoZSBBbmRyb2lkIGVtdWxhdG9yIHN0ZXA6IHBlcm1pc3Npb24gZGlhbG9nLCBpbi1hcHAgc3VwcG9ydCBjaGF0LAojIEZDTSB0b2tlbiwgYW5kIGEgcmVhbCBwdXNoIG5vdGlmaWNhdGlvbiwgd2l0aCBhIHNjcmVlbnNob3QgZm9yIGVhY2guCnNldCArZQoKbWtkaXIgLXAgc2hvdHMKCmFkYiBzaGVsbCB3bSBzaXplIDcyMHgxNjEyCmFkYiBzaGVsbCB3bSBkZW5zaXR5IDMyMAphZGIgdW5pbnN0YWxsIGNvbS5tb2htZWQua29yYQoKeyBlY2hvICI9PSBpbnN0YWxsIjsgYWRiIGluc3RhbGwgLXIgb3V0L0ZPT1RCQUxMLUxJVkUuYXBrOyBlY2hvICJleGl0PSQ/IjsgfSAyPiYxIHwgdGVlIHNob3RzL2luc3RhbGwudHh0CgplY2hvICI9PSBsZXQgcGxheSBzZXJ2aWNlcyBzZXR0bGUiCnNsZWVwIDIwCmFkYiBsb2djYXQgLWMKeyBlY2hvICI9PSBzdGFydCI7IGFkYiBzaGVsbCBhbSBzdGFydCAtVyAtbiBjb20ubW9obWVkLmtvcmEvLk1haW5BY3Rpdml0eTsgfSAyPiYxIHwgdGVlIHNob3RzL3N0YXJ0LnR4dAoKc2xlZXAgMwphZGIgZXhlYy1vdXQgc2NyZWVuY2FwIC1wID4gc2hvdHMvcDEucG5nCnNsZWVwIDIKYWRiIHNoZWxsIHVpYXV0b21hdG9yIGR1bXAgL3NkY2FyZC91aTEueG1sID4gL2Rldi9udWxsIDI+JjEKYWRiIHB1bGwgL3NkY2FyZC91aTEueG1sIHNob3RzL3VpMS54bWwgPiAvZGV2L251bGwgMj4mMQpncmVwIC1vICd0ZXh0PSJbXiJdKiInIHNob3RzL3VpMS54bWwgPiBzaG90cy91aTF0ZXh0LnR4dAoKZWNobyAiPT0gdGFwIEFsbG93IiB8IHRlZSBzaG90cy9hbGxvdy50eHQKYWRiIHNoZWxsIGlucHV0IHRhcCAzNjAgODMzCnNsZWVwIDIKYWRiIGV4ZWMtb3V0IHNjcmVlbmNhcCAtcCA+IHNob3RzL3AyLnBuZwphZGIgc2hlbGwgZHVtcHN5cyBwYWNrYWdlIGNvbS5tb2htZWQua29yYSB8IGdyZXAgLWkgUE9TVF9OT1RJRklDQVRJT05TID4gc2hvdHMvcGVybS50eHQKYWRiIGxvZ2NhdCAtZCB8IGdyZXAgLWkgS09SQUFQUCA+IHNob3RzL2xvZzEudHh0CgplY2hvICI9PSB3YWl0IGZvciB0aGUgcGFnZSwgdGhlbiBkcml2ZSB0aGUgc3VwcG9ydCBjaGF0IGluc2lkZSB0aGUgYXBwIgpzbGVlcCAxNQphZGIgZXhlYy1vdXQgc2NyZWVuY2FwIC1wID4gc2hvdHMvYXBwMS5wbmcKUElEPSQoYWRiIHNoZWxsIHBpZG9mIGNvbS5tb2htZWQua29yYSB8IHRyIC1kICdccicpCmVjaG8gInBpZD0kUElEIgphZGIgZm9yd2FyZCB0Y3A6OTIyMiBsb2NhbGFic3RyYWN0OndlYnZpZXdfZGV2dG9vbHNfcmVtb3RlXyRQSUQKcHl0aG9uMyAtbSBwaXAgaW5zdGFsbCAtLXF1aWV0IC0tYnJlYWstc3lzdGVtLXBhY2thZ2VzIHdlYnNvY2tldC1jbGllbnQgPiAvZGV2L251bGwgMj4mMQpweXRob24zIC0gPDwnUFknIDI+JjEgfCB0ZWUgc2hvdHMvY2hhdC50eHQKaW1wb3J0IGpzb24sIHN1YnByb2Nlc3MsIHRpbWUsIHVybGxpYi5yZXF1ZXN0CnRyeToKICAgIGZyb20gd2Vic29ja2V0IGltcG9ydCBjcmVhdGVfY29ubmVjdGlvbgpleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICBwcmludCgnbm8gd3MgbGliOicsIGUpCiAgICByYWlzZSBTeXN0ZW1FeGl0CmRlZiBzaG90KG5hbWUpOgogICAgd2l0aCBvcGVuKCdzaG90cy8nICsgbmFtZSwgJ3diJykgYXMgZjoKICAgICAgICBzdWJwcm9jZXNzLnJ1bihbJ2FkYicsICdleGVjLW91dCcsICdzY3JlZW5jYXAnLCAnLXAnXSwgc3Rkb3V0PWYpCnRyeToKICAgIHBhZ2VzID0ganNvbi5sb2FkKHVybGxpYi5yZXF1ZXN0LnVybG9wZW4oJ2h0dHA6Ly8xMjcuMC4wLjE6OTIyMi9qc29uJywgdGltZW91dD0yMCkpCmV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgIHByaW50KCdubyBkZXZ0b29sczonLCBlKQogICAgcmFpc2UgU3lzdGVtRXhpdApwYWdlcyA9IFtwIGZvciBwIGluIHBhZ2VzIGlmIHAuZ2V0KCd0eXBlJykgPT0gJ3BhZ2UnXQpwcmludCgncGFnZXM6JywgbGVuKHBhZ2VzKSkKaWYgbm90IHBhZ2VzOgogICAgcmFpc2UgU3lzdGVtRXhpdAp3cyA9IGNyZWF0ZV9jb25uZWN0aW9uKHBhZ2VzWzBdWyd3ZWJTb2NrZXREZWJ1Z2dlclVybCddLCB0aW1lb3V0PTQwKQpuID0gWzBdCmRlZiBldihleHByKToKICAgIG5bMF0gKz0gMQogICAgd3Muc2VuZChqc29uLmR1bXBzKHsnaWQnOiBuWzBdLCAnbWV0aG9kJzogJ1J1bnRpbWUuZXZhbHVhdGUnLAogICAgICAgICAgICAgICAgICAgICAgICAncGFyYW1zJzogeydleHByZXNzaW9uJzogZXhwciwgJ3JldHVybkJ5VmFsdWUnOiBUcnVlLCAnYXdhaXRQcm9taXNlJzogVHJ1ZX19KSkKICAgIHdoaWxlIFRydWU6CiAgICAgICAgbSA9IGpzb24ubG9hZHMod3MucmVjdigpKQogICAgICAgIGlmIG0uZ2V0KCdpZCcpID09IG5bMF06CiAgICAgICAgICAgIHIgPSBtLmdldCgncmVzdWx0Jywge30pLmdldCgncmVzdWx0Jywge30pCiAgICAgICAgICAgIHJldHVybiByLmdldCgndmFsdWUnLCByLmdldCgnZGVzY3JpcHRpb24nKSkKcHJpbnQoJ3VybDonLCBldignbG9jYXRpb24uaHJlZicpKQpwcmludCgnYnV0dG9uIHByZXNlbnQ6JywgZXYoIiEhZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2ZseEJ0bicpIikpCmV2KCJkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnZmx4QnRuJykuY2xpY2soKSIpCnRpbWUuc2xlZXAoMS41KQpwcmludCgncGFuZWwgY2xhc3M6JywgZXYoImRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdmbHhQYW5lbCcpLmNsYXNzTmFtZSIpKQpzaG90KCdjaGF0MS5wbmcnKQpldigiZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2ZseEluJykudmFsdWU9J9in2YTZhtiq2YrYrNipINio2KrYqtij2K7YsdifJzsiCiAgICJkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnZmx4Rm9ybScpLmRpc3BhdGNoRXZlbnQobmV3IEV2ZW50KCdzdWJtaXQnLHtjYW5jZWxhYmxlOnRydWUsYnViYmxlczp0cnVlfSkpOzEiKQp0aW1lLnNsZWVwKDIpCnNob3QoJ2NoYXQyLnBuZycpCnRpbWUuc2xlZXAoOCkKcHJpbnQoJ21lc3NhZ2VzOicsIGV2KCJkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnZmx4TXNncycpLmlubmVyVGV4dCIpKQpzaG90KCdjaGF0My5wbmcnKQpQWQphZGIgbG9nY2F0IC1kIHwgZ3JlcCAtaSBLT1JBQVBQID4gc2hvdHMvbG9nMi50eHQKCmVjaG8gIj09IHB1c2ggdGVzdCIKYWRiIHNoZWxsIGFtIGZvcmNlLXN0b3AgY29tLm1vaG1lZC5rb3JhCmFkYiBsb2djYXQgLWMKYWRiIHNoZWxsIGFtIHN0YXJ0IC1uIGNvbS5tb2htZWQua29yYS8uTWFpbkFjdGl2aXR5ClRPS0VOPSIiCmZvciBpIGluICQoc2VxIDEgNDApOyBkbwogIFRPS0VOPSQoYWRiIGxvZ2NhdCAtZCB8IGdyZXAgJ0tBOiBmY20gdG9rZW4nIHwgdGFpbCAtMSB8IHNlZCAncy8uKktBOiBmY20gdG9rZW4gLy8nIHwgdHIgLWQgJ1xyJykKICBpZiBbIC1uICIkVE9LRU4iIF07IHRoZW4gYnJlYWs7IGZpCiAgc2xlZXAgMwpkb25lCmVjaG8gInRva2VuPSRUT0tFTiIgfCB0ZWUgc2hvdHMvdG9rZW4udHh0CmFkYiBsb2djYXQgLWQgfCBncmVwIC1pRSAnS09SQUFQUHxGaXJlYmFzZScgPiBzaG90cy9sb2czLnR4dAoKU0lOQ0U9JChkYXRlICslcykKaWYgWyAtbiAiJFRPS0VOIiBdOyB0aGVuCiAgY3VybCAtcyAtZCAiVE9LRU4gJFRPS0VOIiBodHRwczovL250Znkuc2gvZmwta29yYS04aDNrMnggPiAvZGV2L251bGwKICBhZGIgc2hlbGwgaW5wdXQga2V5ZXZlbnQgS0VZQ09ERV9IT01FCiAgc2xlZXAgMgogIGVjaG8gIj09IHdhaXRpbmcgZm9yIFNFTkQiCiAgZm9yIGkgaW4gJChzZXEgMSAxNDApOyBkbwogICAgUj0kKGN1cmwgLXMgImh0dHBzOi8vbnRmeS5zaC9mbC1rb3JhLThoM2syeC9qc29uP3BvbGw9MSZzaW5jZT0kU0lOQ0UiKQogICAgaWYgZWNobyAiJFIiIHwgZ3JlcCAtcSAnU0VORCc7IHRoZW4gZWNobyAiZ290IFNFTkQgYXQgJGkiOyBicmVhazsgZmkKICAgIHNsZWVwIDUKICBkb25lCiAgc2xlZXAgOAogIGFkYiBzaGVsbCBjbWQgc3RhdHVzYmFyIGV4cGFuZC1ub3RpZmljYXRpb25zCiAgc2xlZXAgMwogIGFkYiBleGVjLW91dCBzY3JlZW5jYXAgLXAgPiBzaG90cy9wdXNoLnBuZwogIGFkYiBzaGVsbCBkdW1wc3lzIG5vdGlmaWNhdGlvbiAtLW5vcmVkYWN0ID4gc2hvdHMvbm90aWYudHh0CiAgYWRiIGxvZ2NhdCAtZCB8IGdyZXAgLWlFICdLT1JBQVBQfEZpcmViYXNlTWVzc2FnaW5nJyA+IHNob3RzL2xvZzQudHh0CiAgYWRiIHNoZWxsIGNtZCBzdGF0dXNiYXIgY29sbGFwc2UKZmkKCmFkYiBleGVjLW91dCBzY3JlZW5jYXAgLXAgPiBzaG90cy9hcHAyLnBuZwplY2hvICI9PSBkb25lIgpleGl0IDAK" | base64 -d > /tmp/t.sh && bash /tmp/t.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-proof-19
+          path: shots
+      - name: Publish proofs to the latest release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: |
+            shots/p1.png
+            shots/p2.png
+            shots/app1.png
+            shots/app2.png
+            shots/chat1.png
+            shots/chat2.png
+            shots/chat3.png
+            shots/push.png
+            shots/ui1.xml
+            shots/ui1text.txt
+            shots/allow.txt
+            shots/token.txt
+            shots/perm.txt
+            shots/notif.txt
+            shots/chat.txt
+            shots/log1.txt
+            shots/log2.txt
+            shots/log3.txt
+            shots/log4.txt
+            shots/install.txt
+            shots/start.txt
+          fail_on_unmatched_files: false
