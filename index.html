@@ -10,9 +10,10 @@
 <meta name="application-name" content="Football Live">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Football Live</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;src:url(fonts/cairo-arabic.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;src:url(fonts/cairo-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
 <style>
 :root{
   --bg:#080B10; --bg2:#0B1119; --card:#111823; --card2:#17202D; --line:#1D2735;
@@ -144,7 +145,7 @@ main{flex:1;position:relative;overflow:hidden}
 .cd{font-size:8.8px;font-weight:700;color:#8B98A9;margin-top:3px;white-space:normal;text-align:center;line-height:1.3;max-width:104px}
 
 /* ---------- landscape / wide screens ---------- */
-@media (min-width:640px){
+@media (min-width:900px){
   #matchesBody{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 4px 10px;align-items:start}
   #matchesBody .sechead{grid-column:1/-1;padding:12px 14px 6px}
   #matchesBody .block{margin:0 6px 4px}
@@ -342,8 +343,11 @@ nav button.on::before{content:'';position:absolute;top:0;width:26px;height:3px;b
 .mhead .side2{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
 .mhead .side2 img{width:46px;height:46px;object-fit:contain}
 .mhead .side2 b{font-size:13px;font-weight:800;line-height:1.25}
-.mhead .center{flex:none;text-align:center;min-width:104px}
-.mhead .center .big{font-size:30px;font-weight:900;direction:ltr;letter-spacing:1px}
+.mhead .center{flex:none;text-align:center;min-width:76px}
+.mhead .center .big{font-size:30px;font-weight:900;letter-spacing:1px;display:flex;align-items:center;justify-content:center;gap:9px;direction:rtl}
+.mhead .center .big .dsv{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.mhead .side2 .tsc{font-size:32px;font-weight:900;line-height:1;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;letter-spacing:1px;margin-top:-1px}
+.mhead .center .big .dsh{opacity:.5;font-weight:800}
 .mhead .center .sub{font-size:11px;font-weight:700;color:var(--mut);margin-top:2px}
 .mhead .center .sub.live{color:#FF6B78}
 .tl{display:flex;flex-direction:column;gap:0;margin-top:6px}
@@ -379,7 +383,13 @@ nav button.on::before{content:'';position:absolute;top:0;width:26px;height:3px;b
 /* ---------- misc ---------- */
 .empty{text-align:center;color:var(--mut);padding:60px 24px;font-size:13px;font-weight:600;line-height:1.8}
 .empty .big{font-size:34px;display:block;margin-bottom:10px;opacity:.5}
-.skel{height:66px;margin:10px;border-radius:14px;background:linear-gradient(90deg,#111823 25%,#182231 37%,#111823 63%);background-size:400% 100%;animation:sh 1.2s infinite}
+.skel{height:66px;margin:10px;border-radius:14px;background:linear-gradient(90deg,#1B2736 25%,#2A3A4F 37%,#1B2736 63%);background-size:400% 100%;animation:sh 1.2s infinite}
+.skel.h{height:104px;border-radius:18px;margin:12px 10px}
+.skel.row{display:flex;gap:10px;align-items:center;height:66px;margin:10px;border-radius:14px;padding:0 14px;background:linear-gradient(90deg,#1B2736 25%,#2A3A4F 37%,#1B2736 63%);background-size:400% 100%;animation:sh 1.2s infinite}
+.skel.row i{display:block;height:12px;border-radius:6px;background:rgba(255,255,255,.10)}
+.loadhint{display:flex;align-items:center;justify-content:center;gap:8px;color:#B6C4D4;font-size:11.5px;font-weight:700;padding:14px 0 2px}
+.loadhint b{width:7px;height:7px;border-radius:50%;background:#FF3B4E;animation:pl 1s infinite}
+@keyframes pl{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes sh{0%{background-position:100% 0}100%{background-position:0 0}}
 #toast{position:fixed;bottom:calc(var(--tab) + 18px);left:50%;transform:translate(-50%,20px);background:#1B2534;border:1px solid var(--line);color:#DDE6F1;padding:9px 16px;border-radius:22px;font-size:11.5px;font-weight:700;opacity:0;transition:.28s;z-index:90;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -396,6 +406,90 @@ header .brand b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:
 header .brand small{font-size:9.5px}
 ::-webkit-scrollbar{width:0;height:0;display:none}
 </style>
+
+<style id="scv">.scv{font-weight:800;font-size:15px;color:#fff;padding:0 5px;direction:ltr;unicode-bidi:isolate}.hsv{font-weight:900;font-size:26px;color:#fff;padding:0 7px;direction:ltr;unicode-bidi:isolate}</style>
+<style id="scorebidi">.sc,.hs{direction:ltr;unicode-bidi:isolate}</style>
+<style id="clockfit">
+.hv.live,.hero .hv.live{white-space:nowrap;min-width:56px;padding:2px 8px;justify-content:center;font-variant-numeric:tabular-nums;letter-spacing:0;font-size:10.5px}
+.hm,.hero .hm{min-width:64px}
+.mrow .hv.live,.match .hv.live{min-width:44px}
+</style>
+<script>
+var LIVE_MIN = {};
+function noteLive(g){
+  try {
+    if (!g || g.statusGroup !== 3) return;
+    var pt = g.preciseGameTime || null;
+    var m = null, sec = 0;
+    if (pt && typeof pt.minutes === 'number') { m = Math.floor(pt.minutes); sec = (typeof pt.seconds === 'number') ? Math.floor(pt.seconds) : 0; }
+    if (m === null && typeof g.gameTime === 'number' && g.gameTime > 0) m = Math.floor(g.gameTime);
+    if (m === null) return;
+    if (m > 120) m = 120;
+    if (sec < 0 || sec > 59) sec = 0;
+    var st = g.statusText ? String(g.statusText) : '';
+    var fixed = null;
+    if (/ترجيح|ركلات|ضربات|PEN|AET|انتهت|FT|استراحة|بين الشوطين|نهاية الشوط/i.test(st)) fixed = st;
+    else if (m >= 120) fixed = "120'";
+    else if (st === 'HT') fixed = 'HT';
+    var prev = LIVE_MIN[g.id];
+    if (fixed) { LIVE_MIN[g.id] = { m: m, s: sec, t: Date.now(), fixed: fixed }; return; }
+    if (!prev || prev.m !== m || prev.s !== sec) LIVE_MIN[g.id] = { m: m, s: sec, t: Date.now() };
+  } catch(e) {}
+}
+function rec0(g){
+  try { return (g && typeof g.gameTime === 'number') ? Math.floor(g.gameTime) : 0; } catch(e) { return 0; }
+}
+function liveClock(g){
+  try {
+    var st = (g && g.statusText) ? String(g.statusText) : '';
+    if (/^(FT|AET|PEN|انتهت|Finished)/i.test(st)) return 'انتهت';
+    if (g && g.statusGroup && g.statusGroup !== 3) return 'انتهت';
+    if (st === 'HT' || st.indexOf('+') >= 0) return st;
+    if (/ترجيح|ركلات|ضربات|PEN|AET/i.test(st)) return st;
+    if (rec0(g) >= 120) return "120'";
+    var rec = g ? LIVE_MIN[g.id] : null;
+    if (!rec) return 'مباشر';
+    return clockText(rec);
+  } catch(e) { return 'مباشر'; }
+}
+function liveClockById(id){
+  var rec = LIVE_MIN[id];
+  if (!rec) return null;
+  return clockText(rec);
+}
+function clockText(rec){
+  // anchored to the server: the last preciseGameTime value plus the seconds
+  // that passed since it arrived, so the clock moves every second and snaps
+  // back to the source the moment a new value lands
+  if (rec.fixed) return rec.fixed;
+  var total = rec.m * 60 + (rec.s || 0);
+  var el = Math.floor((Date.now() - rec.t) / 1000);
+  if (el > 0) total += (el > 45 ? 45 : el); // freeze if the source goes quiet (break, or no answer)
+  var mm = Math.floor(total / 60), ss = total % 60;
+  if (mm >= 120) return "120'";
+  return mm + ':' + (ss < 10 ? '0' : '') + ss;
+}
+</script>
+<style id="tzline-css">
+.tzline{font-size:9.5px;color:#8B7B7F;margin-top:3px;direction:rtl;white-space:nowrap}
+.hero .tzline{font-size:10px}
+</style>
+<style id="hdr-fit">
+header{gap:12px;padding-left:14px;padding-right:14px}
+header .brand{gap:10px;overflow:visible}
+header .brand .mk{width:28px;height:28px;border-radius:9px;margin-inline-start:6px}
+header .brand b{font-size:15px;letter-spacing:-.2px;white-space:nowrap}
+header .brand small{font-size:9.5px}
+</style>
+<style id="splash-arc">
+#splash .ring{display:none !important}
+#splash .arc{position:absolute;width:172px;height:172px;transform:rotate(-90deg)}
+#splash .arc circle{animation:arcdraw 1000ms cubic-bezier(.4,.05,.2,1) forwards;filter:drop-shadow(0 0 8px rgba(255,59,78,.65))}
+@keyframes arcdraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+</style>
+<style id="no-splash">
+#splash{display:none !important}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="fl-logo" viewBox="0 0 512 512"><defs><linearGradient id="flbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4D5E"/><stop offset="1" stop-color="#8E0E1E"/></linearGradient><radialGradient id="flglow" cx="50%" cy="26%" r="72%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".30"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs><rect width="512" height="512" rx="116" fill="url(#flbg)"/><rect width="512" height="512" rx="116" fill="url(#flglow)"/><circle cx="256.0" cy="250.0" r="130.0" fill="#F2FFF7"/><polygon points="256.00,206.00 297.85,236.40 281.86,285.60 230.14,285.60 214.15,236.40" fill="#C1121F"/><line x1="256.0" y1="206.0" x2="256.0" y2="120.0" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="297.8" y1="236.4" x2="379.6" y2="209.8" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="281.9" y1="285.6" x2="332.4" y2="355.2" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="230.1" y1="285.6" x2="179.6" y2="355.2" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><line x1="214.2" y1="236.4" x2="132.4" y2="209.8" stroke="#C1121F" stroke-width="6.0" stroke-linecap="round"/><polygon points="329.24,149.20 345.22,198.39 303.38,228.79 261.53,198.39 277.51,149.20" fill="#C1121F"/><polygon points="374.50,288.50 332.66,318.91 290.81,288.50 306.79,239.31 358.52,239.31" fill="#C1121F"/><polygon points="256.00,374.60 214.15,344.20 230.14,295.00 281.86,295.00 297.85,344.20" fill="#C1121F"/><polygon points="137.50,288.50 153.48,239.31 205.21,239.31 221.19,288.50 179.34,318.91" fill="#C1121F"/><polygon points="182.76,149.20 234.49,149.20 250.47,198.39 208.62,228.79 166.78,198.39" fill="#C1121F"/><circle cx="256.0" cy="250.0" r="130.0" fill="none" stroke="#F2FFF7" stroke-width="10"/><circle cx="402" cy="110" r="33" fill="#FFFFFF" stroke="#1A0206" stroke-width="9"/></symbol></svg>
@@ -403,7 +497,7 @@ header .brand small{font-size:9.5px}
 <div id="splash">
   <div class="stage">
     <div class="halo"></div>
-    <div class="ring"></div>
+    <svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#FF3B4E" stroke-width="1.8" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
     <svg class="mark" viewBox="0 0 512 512"><use href="#fl-logo"/></svg>
   </div>
   <h1><span class="w1">Football</span> <span class="w2">Live</span></h1>
@@ -417,6 +511,7 @@ header .brand small{font-size:9.5px}
     <div><b>Football <span class="grn">Live</span></b><small id="hdrSub">نتائج مباشرة</small></div>
   </div>
   <div class="livepill" id="livePill" style="display:none"><span class="dot"></span><span id="liveCount">0</span> مباشر</div>
+  <button class="iconbtn" id="muteBtn" aria-label="كتم الإشعارات" style="display:none">🔔</button>
   <button class="iconbtn" id="refreshBtn" aria-label="تحديث">
     <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 3v6h-6"/></svg>
   </button>
@@ -428,7 +523,7 @@ header .brand small{font-size:9.5px}
     <div id="hero" class="hero"></div>
     <div class="dates" id="dates"></div>
     <div class="chips" id="chips"></div>
-    <div id="matchesBody"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    <div id="matchesBody"><div class="loadhint"><b></b>بيتم تحميل الماتشات…</div><div class="skel h"></div><div class="skel row"><i style="width:34%"></i><i style="width:14%;margin:0 auto"></i><i style="width:34%"></i></div><div class="skel row"><i style="width:30%"></i><i style="width:14%;margin:0 auto"></i><i style="width:30%"></i></div><div class="skel row"><i style="width:36%"></i><i style="width:14%;margin:0 auto"></i><i style="width:36%"></i></div></div>
   </section>
 
   <section class="view" id="view-news">
@@ -504,11 +599,50 @@ function isoKey(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + p
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 var CAIRO = 'Africa/Cairo';
 var _fTime = null, _fKey = null;
-function hhmm(iso){
+var COUNTRY_TZ = {
+  1:'Europe/London', 8:'Europe/London', 2:'Europe/Madrid', 3:'Europe/Rome', 4:'Europe/Berlin',
+  5:'Europe/Paris', 7:'Europe/Amsterdam', 11:'Europe/Lisbon', 12:'Europe/Istanbul', 13:'Europe/Athens',
+  15:'Europe/Zurich', 16:'Europe/Brussels', 25:'Europe/Helsinki', 29:'Europe/Bucharest', 30:'Europe/Budapest',
+  38:'Europe/Zagreb', 39:'Asia/Nicosia', 57:'Europe/Sarajevo', 76:'Europe/Tirane', 77:'Asia/Baku',
+  93:'Europe/Malta', 94:'Europe/San_Marino', 205:'Europe/Belgrade', 209:'Europe/Gibraltar', 6:'Asia/Jerusalem',
+  10:'America/Argentina/Buenos_Aires', 21:'America/Sao_Paulo', 109:'America/Bogota', 113:'America/La_Paz',
+  147:'America/El_Salvador', 151:'America/Jamaica', 152:'America/Port-au-Prince', 153:'America/Costa_Rica',
+  169:'America/Tegucigalpa', 182:'America/Managua',
+  34:'Asia/Tokyo', 36:'Australia/Sydney', 75:'Asia/Jakarta', 79:'Asia/Hong_Kong', 80:'Asia/Kolkata',
+  82:'Asia/Kuala_Lumpur', 114:'Asia/Baghdad', 115:'Asia/Qatar', 116:'Asia/Bahrain', 118:'Asia/Bangkok',
+  122:'Asia/Riyadh', 124:'Asia/Dubai', 155:'Asia/Ho_Chi_Minh', 55:'Asia/Yangon',
+  65:'Africa/Accra', 70:'Africa/Addis_Ababa', 73:'Africa/Douala', 74:'Africa/Abidjan', 83:'Africa/Lagos',
+  127:'Africa/Casablanca', 128:'Africa/Bamako', 130:'Africa/Khartoum', 131:'Africa/Cairo', 133:'Africa/Dakar',
+  134:'Africa/Johannesburg', 135:'Africa/Tunis', 136:'Africa/Luanda', 137:'Africa/Kampala', 139:'Africa/Algiers',
+  144:'Africa/Nairobi', 149:'Africa/Maputo', 161:'Africa/Tripoli', 191:'Africa/Nouakchott'
+};
+function venueZone(g){
+  try {
+    var c = (S && S.comps && S.comps[g.competitionId]) || {};
+    return COUNTRY_TZ[c.countryId] || null;
+  } catch(e) { return null; }
+}
+function fmtZone(iso, zone){
   var d = new Date(iso);
   if (isNaN(d)) return '--:--';
   try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour:'2-digit', minute:'2-digit', hour12:false }).format(d);
+  } catch(e) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+}
+function cairoHint(g){
+  try {
+    var z = venueZone(g);
+    if (!z || z === CAIRO) return '';
+    return 'بتوقيت مصر ' + fmtZone(g.startTime, CAIRO);
+  } catch(e) { return ''; }
+}
+function hhmm(iso, g){
+  var d = new Date(iso);
+  if (isNaN(d)) return '--:--';
+  var zone = g ? venueZone(g) : null;
+  try {
     if (!_fTime) _fTime = new Intl.DateTimeFormat('en-GB', { timeZone: CAIRO, hour:'2-digit', minute:'2-digit', hour12:false });
+    if (zone && zone !== CAIRO) return fmtZone(iso, zone);
     return _fTime.format(d);
   } catch(e){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 }
@@ -554,8 +688,9 @@ function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(
 function statusOf(g){
   var grp = g.statusGroup;
   if (grp === 3) {
-    var min = g.gameTime && g.gameTime > 0 ? Math.floor(g.gameTime) + "'" : '';
-    return { cls:'live', text: (min ? ('<span dir="ltr">' + min + '</span>') : (g.statusText || 'مباشر')), live:true, raw:true };
+    noteLive(g);
+    var min = liveClock(g);
+    return { cls:'live', text: '<span dir="ltr" data-gid="' + g.id + '">' + min + '</span>', live:true, raw:true };
   }
   if (grp === 4) return { cls:'ft', text: g.statusText || 'انتهت', live:false };
   if (grp === 2) return { cls:'', text: '', live:false };
@@ -583,6 +718,23 @@ function buildDates(){
 }
 
 /* ============ load matches ============ */
+function showOfflineBanner(){
+  try {
+    var b = document.getElementById('offlineBar');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'offlineBar';
+      b.textContent = 'لا يوجد اتصال بالإنترنت — دي آخر بيانات محفوظة';
+      b.style.cssText = 'position:sticky;top:0;z-index:60;margin:6px 12px;padding:8px 12px;border-radius:12px;background:rgba(255,59,78,.16);border:1px solid rgba(255,59,78,.35);color:#FF8C99;font-size:11.5px;font-weight:700;text-align:center';
+      var host = document.getElementById('matchesBody') || document.body;
+      host.parentNode.insertBefore(b, host);
+    }
+    b.style.display = 'block';
+  } catch(e) {}
+}
+function hideOfflineBanner(){
+  try { var b = document.getElementById('offlineBar'); if (b) b.style.display = 'none'; } catch(e) {}
+}
 function load(force){
   if (S.loading) return;
   S.loading = true;
@@ -596,7 +748,7 @@ function load(force){
     if (!r.ok) throw new Error('http ' + r.status);
     return r.json();
   }).then(function(j){
-    S.data = j; S.lastLoad = Date.now(); S.loading = false;
+    S.data = j; S.lastLoad = Date.now(); S.loading = false; hideOfflineBanner();
     lsSet(cacheKey, { t: S.lastLoad, d: j });
     renderMatches();
   }).catch(function(e){
@@ -604,9 +756,24 @@ function load(force){
     if (!cached) {
       $('matchesBody').innerHTML = '<div class="empty"><span class="big">📡</span>مش قادر أوصل للسيرفر<br><small>اتأكد من النت وجرب تاني</small></div>';
     } else {
-      toast('مفيش اتصال — دي آخر بيانات محفوظة');
+      showOfflineBanner();
     }
     hideSplash();
+  });
+}
+
+/* the match clock must be exactly what the server says: the list endpoint only
+   carries whole minutes, so live matches are asked for their precise minute+second */
+var CLOCK_REQ = {};
+function syncLiveClocks(live){
+  (live || []).slice(0, 8).forEach(function(g){
+    var now = Date.now();
+    if (CLOCK_REQ[g.id] && now - CLOCK_REQ[g.id] < 5000) return;
+    CLOCK_REQ[g.id] = now;
+    fetch('https://webws.365scores.com/web/game/?gameId=' + g.id + '&langId=27&timezoneName=Africa/Cairo', {cache: 'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if (j && j.game) { noteLive(j.game); tickClocks(); } })
+      .catch(function(){});
   });
 }
 
@@ -631,6 +798,7 @@ function renderMatches(){
 
   var live = games.filter(function(g){ return g.statusGroup === 3; });
   S.live = live.length;
+  syncLiveClocks(live);
   var pill = $('livePill');
   if (live.length) { pill.style.display = 'flex'; $('liveCount').textContent = live.length; }
   else { pill.style.display = 'none'; }
@@ -677,6 +845,9 @@ function renderMatches(){
     var la = groups[a].filter(function(g){ return g.statusGroup === 3; }).length;
     var lb = groups[b].filter(function(g){ return g.statusGroup === 3; }).length;
     if (la !== lb) return lb - la;
+    var wa = (typeof compWeight === 'function') ? compWeight(a) : 0;
+    var wb = (typeof compWeight === 'function') ? compWeight(b) : 0;
+    if (wa !== wb) return wb - wa;
     return (cb.popularityRank || 0) - (ca.popularityRank || 0);
   });
 
@@ -709,11 +880,14 @@ function renderMatches(){
 function gameRow(g){
   var st = statusOf(g);
   var h = g.homeCompetitor || {}, a = g.awayCompetitor || {};
+  if (g.isHomeAwayInverted) { var _t = h; h = a; a = _t; } // the source flags a few games as flipped
   var started = g.statusGroup === 3 || g.statusGroup === 4;
   var score = started ? ((h.score != null && h.score >= 0 ? h.score : 0) + ' - ' + (a.score != null && a.score >= 0 ? a.score : 0)) : '';
+  var hSc = started ? '<span class="scv">' + (h.score != null && h.score >= 0 ? h.score : 0) + '</span>' : '';
+  var aSc = started ? '<span class="scv">' + (a.score != null && a.score >= 0 ? a.score : 0) + '</span>' : '';
   var midTop = started
-    ? '<div class="sc">' + score + '</div>'
-    : '<div class="sc time">' + hhmm(g.startTime) + '</div>';
+    ? ''
+    : '<div class="sc time">' + hhmm(g.startTime, g) + '</div>' + (cairoHint(g) ? '<div class="tzline">' + cairoHint(g) + '</div>' : '');
   var midBottom = st.text ? '<div class="st ' + st.cls + '">' + (st.live ? '<span class="d"></span>' : '') + (st.raw ? st.text : esc(st.text)) + '</div>' : '';
   if (!started) {
     midBottom += '<div class="cd" data-start="' + g.startTime + '"></div>';
@@ -723,9 +897,9 @@ function gameRow(g){
     if (h.score > a.score) { hw = ' win'; aw = ' lose'; } else if (a.score > h.score) { aw = ' win'; hw = ' lose'; }
   }
   return '<div class="game' + (g.statusGroup === 3 ? ' live' : '') + '" data-id="' + g.id + '">' +
-    '<div class="side home"><span class="tn' + hw + '">' + esc(h.name || '') + '</span><span class="lg"><img loading="lazy" src="' + IMG_T + h.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"></span></div>' +
+    '<div class="side home"><span class="tn' + hw + '">' + esc(h.name || '') + '</span>' + hSc + '<span class="lg"><img loading="lazy" src="' + IMG_T + h.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"></span></div>' +
     '<div class="mid">' + midTop + midBottom + '</div>' +
-    '<div class="side away"><span class="lg"><img loading="lazy" src="' + IMG_T + a.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"></span><span class="tn' + aw + '">' + esc(a.name || '') + '</span></div>' +
+    '<div class="side away"><span class="lg"><img loading="lazy" src="' + IMG_T + a.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"></span>' + aSc + '<span class="tn' + aw + '">' + esc(a.name || '') + '</span></div>' +
   '</div>';
 }
 
@@ -752,13 +926,16 @@ function renderHero(list){
   var c = S.comps[g.competitionId] || {};
   var st = statusOf(g);
   var h = g.homeCompetitor || {}, a = g.awayCompetitor || {};
+  if (g.isHomeAwayInverted) { var _t = h; h = a; a = _t; } // the source flags a few games as flipped
   var started = g.statusGroup === 3 || g.statusGroup === 4;
-  var sc = started ? ((h.score >= 0 ? h.score : 0) + ' - ' + (a.score >= 0 ? a.score : 0)) : hhmm(g.startTime);
+  var sc = started ? '' : hhmm(g.startTime, g);
+  var hHeroSc = started ? '<span class="hsv">' + (h.score >= 0 ? h.score : 0) + '</span>' : '';
+  var aHeroSc = started ? '<span class="hsv">' + (a.score >= 0 ? a.score : 0) + '</span>' : '';
   box.innerHTML = '<div class="hcomp"><img src="' + IMG_C + c.id + '.png" alt="">' + esc(c.name || '') + '</div>' +
     '<div class="hrow">' +
-      '<div class="ht"><img src="' + IMG_T + h.id + '.png" alt=""><b>' + esc(h.name || '') + '</b></div>' +
-      '<div class="hm"><div class="hs">' + sc + '</div>' + (st.live ? '<div class="hv live"><i></i>' + (g.gameTime ? Math.floor(g.gameTime) + "'" : 'مباشر') + '</div>' : '<div class="hv">' + esc(st.text || 'لم تبدأ') + '</div>') + '</div>' +
-      '<div class="ht"><img src="' + IMG_T + a.id + '.png" alt=""><b>' + esc(a.name || '') + '</b></div>' +
+      '<div class="ht"><img src="' + IMG_T + h.id + '.png" alt=""><b>' + esc(h.name || '') + '</b>' + hHeroSc + '</div>' +
+      '<div class="hm">' + (sc ? '<div class="hs time">' + sc + '</div>' : '') + (!started && cairoHint(g) ? '<div class="tzline">' + cairoHint(g) + '</div>' : '') + (st.live ? '<div class="hv live"><i></i><span dir="ltr" data-gid="' + g.id + '">' + liveClock(g) + '</span></div>' : '<div class="hv">' + esc(st.text || 'لم تبدأ') + '</div>') + '</div>' +
+      '<div class="ht">' + aHeroSc + '<img src="' + IMG_T + a.id + '.png" alt=""><b>' + esc(a.name || '') + '</b></div>' +
     '</div>';
 }
 function renderTicker(list){
@@ -772,8 +949,9 @@ function renderTicker(list){
   }
   var items = live.slice(0, 8).map(function(g){
     var h = g.homeCompetitor || {}, a = g.awayCompetitor || {};
+  if (g.isHomeAwayInverted) { var _t = h; h = a; a = _t; } // the source flags a few games as flipped
     var started = g.statusGroup === 3;
-    var txt = started ? (h.score + ' - ' + a.score) : hhmm(g.startTime);
+    var txt = started ? ('<b class="scv">' + h.score + '</b><span class="dsh"> - </span><b class="scv">' + a.score + '</b>') : hhmm(g.startTime);
     return '<span class="it"><i></i>' + esc(h.name) + ' <b>' + txt + '</b> ' + esc(a.name) + '</span>';
   }).join('');
   box.innerHTML = '<div class="tk">' + items + items + '</div>';
@@ -788,13 +966,22 @@ function openGame(id){
     var g = j.game || {};
     var st = statusOf(g);
     var h = g.homeCompetitor || {}, a = g.awayCompetitor || {};
+  if (g.isHomeAwayInverted) { var _t = h; h = a; a = _t; } // the source flags a few games as flipped
     var started = g.statusGroup === 3 || g.statusGroup === 4;
-    var score = started ? ((h.score != null && h.score >= 0 ? h.score : 0) + ' - ' + (a.score != null && a.score >= 0 ? a.score : 0)) : hhmm(g.startTime);
+    var hsN = (h.score != null && h.score >= 0 ? h.score : 0), asN = (a.score != null && a.score >= 0 ? a.score : 0);
+    var score = started
+      ? '<span class="dsv">' + hsN + '</span><span class="dsh">-</span><span class="dsv">' + asN + '</span>'
+      : '<span class="dsv">' + hhmm(g.startTime, g) + '</span>';
     var sub = g.statusText || (st.live ? 'مباشر' : '');
+    var hSc = started ? '<div class="tsc">' + hsN + '</div>' : '';
+    var aSc = started ? '<div class="tsc">' + asN + '</div>' : '';
+    var centerHtml = started
+      ? '<div class="sub' + (st.live?' live':'') + '">' + esc(sub) + '</div>'
+      : '<div class="big">' + score + '</div><div class="sub' + (st.live?' live':'') + '">' + esc(sub) + '</div>';
     var html = '<div class="mhead">' +
-      '<div class="side2"><img src="' + IMG_T + h.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"><b>' + esc(h.name||'') + '</b></div>' +
-      '<div class="center"><div class="big">' + score + '</div><div class="sub' + (st.live?' live':'') + '">' + esc(sub) + '</div>' + (started ? '' : '<div class="sub" style="font-size:10px">' + hhmm(g.startTime) + '</div>') + '</div>' +
-      '<div class="side2"><img src="' + IMG_T + a.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"><b>' + esc(a.name||'') + '</b></div>' +
+      '<div class="side2"><img src="' + IMG_T + h.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"><b>' + esc(h.name||'') + '</b>' + hSc + '</div>' +
+      '<div class="center">' + centerHtml + '</div>' +
+      '<div class="side2"><img src="' + IMG_T + a.id + '.png" alt="" onerror="this.style.visibility=\'hidden\'"><b>' + esc(a.name||'') + '</b>' + aSc + '</div>' +
     '</div>';
     var w = WATCH[g.competitionId];
     var watchUrl = w ? w.u : ('https://www.youtube.com/results?search_query=' + encodeURIComponent((h.name || '') + ' vs ' + (a.name || '') + ' highlights'));
@@ -969,10 +1156,12 @@ var DEMO = location.search.indexOf('demo=1') > -1;
 var DESIGN = (location.search.match(/design=([ab])/) || [])[1] || 'a';
 document.documentElement.setAttribute('data-design', DESIGN);
 function hideSplash(){
-  if (splashDone || KEEP_SPLASH) return; splashDone = true;
+  if (splashDone || KEEP_SPLASH) return;
+  if (!window.__arcDone) { window.__arcPending = true; return; }
+  splashDone = true;
   setTimeout(function(){ $('splash').className = 'hide'; }, 200);
 }
-setTimeout(hideSplash, 1200);
+window.__arcDone = true;
 if (KEEP_SPLASH) {
   var TM = (location.search.match(/[?&]t=(\d+)/) || [])[1];
   if (TM != null) {
@@ -988,7 +1177,7 @@ function tick(){
   var age = Date.now() - S.lastLoad;
   if (S.live > 0 || age > 120000) load(true);
 }
-function startTimer(){ if (S.timer) clearInterval(S.timer); S.timer = setInterval(tick, 30000); }
+function startTimer(){ if (S.timer) clearInterval(S.timer); S.timer = setInterval(tick, S.live > 0 ? 5000 : 60000); }
 function tickCountdowns(){
   var els = document.querySelectorAll('.cd');
   var now = Date.now();
@@ -1000,6 +1189,14 @@ function tickCountdowns(){
   }
 }
 setInterval(tickCountdowns, 1000);
+function tickClocks(){
+  var els = document.querySelectorAll('.hv.live span[data-gid]');
+  for (var i = 0; i < els.length; i++) {
+    var t = liveClockById(els[i].getAttribute('data-gid'));
+    if (t && els[i].textContent !== t) els[i].textContent = t;
+  }
+}
+setInterval(tickClocks, 1000);
 setTimeout(tickCountdowns, 60);
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) tick(); });
 $('refreshBtn').onclick = function(){
@@ -1028,5 +1225,221 @@ setTimeout(route, 600);
 window.addEventListener('hashchange', route);
 })();
 </script>
+
+<script id="importance">
+/* ====== importance: big competitions first, live first, hero = the biggest match ====== */
+var COMP_WEIGHT = {572:100, 7:96, 11:92, 17:88, 25:84, 35:80, 552:74, 649:70, 573:66, 624:60};
+function compWeight(id){
+  try {
+    id = parseInt(id, 10);
+    if (COMP_WEIGHT[id]) return COMP_WEIGHT[id];
+    var c = (typeof S !== 'undefined' && S && S.comps && S.comps[id]) || {};
+    return 10 + Math.min(30, (c.popularityRank || 0));
+  } catch (e) { return 10; }
+}
+function matchWeight(g){
+  try {
+    var live = (g.statusGroup === 3) ? 1000 : (g.statusGroup === 4 ? 900 : 100);
+    return live + compWeight(g.competitionId);
+  } catch (e) { return 100; }
+}
+if (typeof pickFeature === 'function') {
+  var _pickFeatureOld = pickFeature;
+  pickFeature = function(list){
+    try {
+      if (!list || !list.length) return _pickFeatureOld(list);
+      var best = null, bw = -1;
+      list.forEach(function(g){ var w = matchWeight(g); if (w > bw) { bw = w; best = g; } });
+      return best || _pickFeatureOld(list);
+    } catch (e) { return _pickFeatureOld(list); }
+  };
+}
+</script>
+
+<script id="liveclock">
+/* the minute:second clock lives above; this only re-paints it every second */
+setInterval(function(){
+  var els = document.querySelectorAll('[data-gid]');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    var txt = liveClockById(el.getAttribute('data-gid'));
+    if (txt) el.textContent = txt;
+  }
+}, 1000);
+</script>
+
+<script id="mute-toggle">
+/* notification mute switch, only inside the app */
+(function(){
+  var btn = document.getElementById('muteBtn');
+  if (!btn) return;
+  var native = window.KoraAndroid;
+  if (!native) return;
+  btn.style.display = 'flex';
+  var muted = false;
+  try { muted = native.isMuted(); } catch(e) {}
+  function paint(){
+    btn.textContent = muted ? '🔕' : '🔔';
+    btn.style.color = muted ? '#8B7B7F' : '#FF3B4E';
+    btn.title = muted ? 'الإشعارات مقفولة' : 'الإشعارات شغالة';
+  }
+  paint();
+  btn.addEventListener('click', function(){
+    muted = !muted;
+    try { native.setMuted(muted); } catch(e) {}
+    paint();
+  });
+})();
+</script>
+<!-- ===== مساعد Football Live — v4 (Shadow DOM) — الصق الكود ده قبل </body> مباشرة ===== -->
+<script>
+(function () {
+  if (window.__flAssistantV4) return; window.__flAssistantV4 = true;
+  var API = "https://kora-chat.fhhdjddjdjbdb.workers.dev/ask";
+  var HIST = [];
+
+
+  var host = document.createElement("div");
+  host.id = "flv4Host";
+  host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483000;pointer-events:none;display:block";
+  var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+
+  var CSS = ""
+  + ":host{all:initial;display:block}"
+  + ":where(#w),:where(#w) :where(*),:where(#w) :where(*)::before,:where(#w) :where(*)::after{box-sizing:border-box;margin:0;padding:0;font-family:'Cairo',system-ui,'Segoe UI',Tahoma,sans-serif}"
+  + "svg{display:block;flex:0 0 auto}"
+  + ".btn{pointer-events:auto;position:fixed;left:14px;bottom:16px;display:flex;align-items:center;gap:9px;color:#fff;border:0;border-radius:18px;"
+  + "padding:12px 16px;background:linear-gradient(135deg,#e11d2e,#b01423 68%,#f59e0b);font-size:13.5px;font-weight:800;line-height:1.2;"
+  + "box-shadow:0 14px 34px rgba(225,29,46,.5),0 2px 0 rgba(255,255,255,.18) inset;cursor:pointer;appearance:none;-webkit-appearance:none}"
+  + ".btn svg{width:18px;height:18px;min-width:18px;min-height:18px;fill:#fff}"
+  + ".btn:active{transform:translateY(1px)}"
+  + ".panel{pointer-events:auto;position:fixed;inset:0;display:none;flex-direction:column;direction:rtl;color:#eef1f8;font-size:14px;line-height:1.85;"
+  + "background:radial-gradient(700px 380px at 80% -6%,rgba(225,29,46,.28),transparent 62%),radial-gradient(600px 340px at 0% 20%,rgba(244,63,94,.16),transparent 60%),#070a12}"
+  + ".panel.open{display:flex}"
+  + ".hd{position:relative;display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 14px 16px;flex:0 0 auto;"
+  + "background:linear-gradient(120deg,#e11d2e 0%,#b01423 55%,#5f0d13 100%);box-shadow:0 10px 30px rgba(225,29,46,.35)}"
+  + ".hd:after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)}"
+  + ".av{position:relative;width:46px;height:46px;min-width:46px;min-height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;"
+  + "background:rgba(255,255,255,.14);flex:0 0 auto;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 8px 20px rgba(0,0,0,.35)}"
+  + ".av svg{width:23px;height:23px;min-width:23px;min-height:23px;fill:#fff}"
+  + ".nm{font-size:15.5px;font-weight:800;line-height:1.25;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.25)}"
+  + ".st{display:flex;align-items:center;gap:6px;font-size:11.5px;color:rgba(255,255,255,.88);margin-top:2px}"
+  + ".st i{width:6px;height:6px;border-radius:50%;background:#34f5a5;box-shadow:0 0 8px #34f5a5;display:block;flex:0 0 6px}"
+  + ".x{margin-inline-start:auto;width:36px;height:36px;min-width:36px;border:0;border-radius:12px;background:rgba(255,255,255,.16);display:flex;align-items:center;"
+  + "justify-content:center;cursor:pointer;appearance:none;-webkit-appearance:none}"
+  + ".x svg{width:15px;height:15px;min-width:15px;min-height:15px;fill:none;stroke:#fff;stroke-width:2}"
+  + ".ms{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 13px 6px;display:flex;flex-direction:column;gap:11px;min-height:0}"
+  + ".b{max-width:84%;padding:11px 14px 8px;border-radius:16px;font-size:14px;line-height:1.85;white-space:pre-wrap;word-break:break-word;color:#eef1f8}"
+  + ".b.bot{align-self:flex-start;background:linear-gradient(160deg,#141c30,#101627);border:1px solid rgba(225,29,46,.28);"
+  + "box-shadow:0 8px 22px rgba(0,0,0,.4);border-end-start-radius:6px}"
+  + ".b.me{align-self:flex-end;background:linear-gradient(135deg,#f43f5e,#c2152a 60%,#b01423);color:#fff;border:1px solid rgba(255,255,255,.18);"
+  + "box-shadow:0 10px 24px rgba(194,21,42,.35);border-end-end-radius:6px}"
+  + ".tm{display:block;font-size:10px;opacity:.6;margin-top:5px;direction:ltr;text-align:left}"
+  + ".b.me .tm{text-align:right;opacity:.8}"
+  + ".typing{align-self:flex-start;display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:16px;border-end-start-radius:6px;"
+  + "background:linear-gradient(160deg,#141c30,#101627);border:1px solid rgba(225,29,46,.28)}"
+  + ".typing span{font-size:11.5px;color:#a9b2c8}"
+  + ".typing i{width:6px;height:6px;border-radius:50%;background:linear-gradient(135deg,#e11d2e,#f59e0b);display:block;flex:0 0 6px;animation:bl 1.2s infinite}"
+  + ".typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}"
+  + "@keyframes bl{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}"
+  + ".chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 13px 10px;flex:0 0 auto}"
+  + ".chip{flex:0 0 auto;background:rgba(225,29,46,.14);border:1px solid rgba(225,29,46,.5);color:#ffd9de;border-radius:999px;"
+  + "padding:8px 14px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.4;cursor:pointer;white-space:nowrap;"
+  + "backdrop-filter:blur(6px);appearance:none;-webkit-appearance:none}"
+  + ".ft{display:flex;gap:9px;align-items:center;padding:11px 12px calc(13px + env(safe-area-inset-bottom));flex:0 0 auto;"
+  + "border-top:1px solid rgba(255,255,255,.07);background:rgba(9,12,20,.86);backdrop-filter:blur(14px)}"
+  + ".inp{flex:1 1 auto;min-width:0;background:#0f1626;border:1px solid rgba(225,29,46,.3);color:#fff;border-radius:16px;padding:13px 16px;"
+  + "font-family:inherit;font-size:14px;line-height:1.4;appearance:none;-webkit-appearance:none}"
+  + ".inp:focus{outline:none;border-color:rgba(244,63,94,.6);box-shadow:0 0 0 3px rgba(244,63,94,.12)}"
+  + ".snd{width:48px;height:48px;min-width:48px;border:0;border-radius:16px;display:flex;align-items:center;justify-content:center;cursor:pointer;"
+  + "background:linear-gradient(135deg,#e11d2e,#f59e0b);box-shadow:0 10px 26px rgba(244,63,94,.35);appearance:none;-webkit-appearance:none}"
+  + ".snd:disabled{opacity:.38;box-shadow:none}"
+  + ".snd svg{width:19px;height:19px;min-width:19px;min-height:19px;fill:#fff}"
+  + "@media(min-width:560px){.panel{inset:auto 16px 88px auto;width:404px;height:min(76vh,640px);border-radius:22px;border:1px solid rgba(225,29,46,.35);"
+  + "box-shadow:0 30px 70px rgba(0,0,0,.7);overflow:hidden}}";
+
+  var BALL = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 2c1.3 0 2.5.3 3.6.9l-1.1 2.6h-5L8.4 4.9A8 8 0 0112 4zM4.6 8.3l2.6 1.9-1 3.1-2.6.3a8 8 0 011-5.3zm1.7 7.4l2.4-.3 1.9 2.6-1 2.5a8 8 0 01-3.3-4.8zm7.5 5.2l-1-2.5 1.9-2.6 2.4.3a8 8 0 01-3.3 4.8zm4.6-6.1l-1-3.1 2.6-1.9a8 8 0 011 5.3l-2.6-.3z"/></svg>';
+  var BALL_BIG = BALL.replace('width="18" height="18"', 'width="23" height="23"');
+  var CLOSE = '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var SEND = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l6 6h-4v9h-4v-9H6z"/></svg>';
+
+  var PV = (location.search.match(/[?&]v=([A-Za-z0-9]{6,})/) || [])[1];
+  PV = PV ? PV.slice(0, 8) : 'ويب';
+  var wrap = document.createElement("div");
+  wrap.id = "w";
+  wrap.innerHTML = '<style>' + CSS + '</style>'
+    + '<button class="btn" type="button">' + BALL + '<span>مساعد الدعم</span></button>'
+    + '<div class="panel">'
+    + '  <div class="hd"><div class="av">' + BALL_BIG + '</div>'
+    + '    <div><div class="nm">مساعد Football Live</div><div class="st"><i></i>متصل · نسخة الصفحة ' + PV + '</div></div>'
+    + '    <button class="x" type="button" aria-label="إغلاق">' + CLOSE + '</button>'
+    + '  </div>'
+    + '  <div class="ms"></div><div class="chips"></div>'
+    + '  <form class="ft"><input class="inp" type="text" placeholder="اكتب مشكلتك…" autocomplete="off">'
+    + '    <button class="snd" type="submit" disabled aria-label="إرسال">' + SEND + '</button>'
+    + '  </form>'
+    + '</div>';
+  root.appendChild(wrap);
+
+  var btn = wrap.querySelector(".btn"), panel = wrap.querySelector(".panel"), ms = wrap.querySelector(".ms"),
+      chipsBox = wrap.querySelector(".chips"), inp = wrap.querySelector(".inp"), snd = wrap.querySelector(".snd"),
+      form = wrap.querySelector(".ft"), started = false;
+
+  function now() { var d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function add(who, text) {
+    var b = document.createElement("div"); b.className = "b " + who;
+    b.appendChild(document.createTextNode(text));
+    var t = document.createElement("span"); t.className = "tm"; t.textContent = now(); b.appendChild(t);
+    ms.appendChild(b); ms.scrollTop = ms.scrollHeight; return b;
+  }
+  function typing() {
+    var w = document.createElement("div"); w.className = "typing";
+    w.innerHTML = "<span>بيكتب</span><i></i><i></i><i></i>";
+    ms.appendChild(w); ms.scrollTop = ms.scrollHeight; return w;
+  }
+  function chips(list) {
+    chipsBox.innerHTML = "";
+    list.forEach(function (q) {
+      var b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = q;
+      b.onclick = function () { send(q); }; chipsBox.appendChild(b);
+    });
+  }
+  function open() {
+    panel.classList.add("open"); btn.style.display = "none";
+    if (!started) {
+      started = true;
+      add("bot", "أهلاً بيك 👋 أنا مساعد Football Live. اسألني أي حاجة — مشكلة في التطبيق، أو أي سؤال عام وأنا أجاوبك.");
+      chips([]);
+    }
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 200);
+  }
+  function close() { panel.classList.remove("open"); btn.style.display = "flex"; }
+  btn.onclick = open; wrap.querySelector(".x").onclick = close;
+  inp.addEventListener("input", function () { snd.disabled = !inp.value.trim(); });
+
+  function send(q) {
+    q = (q || "").trim(); if (!q) return;
+    inp.value = ""; snd.disabled = true; chipsBox.innerHTML = "";
+    add("me", q); var w = typing();
+    var hist = HIST.slice(-8);
+    fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: q, history: hist }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        w.remove();
+        var a = (d && (d.a || d.reply)) || "مش قادر أرد دلوقتي، جرّب تاني.";
+        HIST.push({ role: "me", content: q }); HIST.push({ role: "bot", content: a });
+        if (HIST.length > 12) HIST = HIST.slice(-12);
+        add("bot", a);
+        chips([]);
+      })
+      .catch(function () { w.remove(); add("bot", "مش قادر أوصل للسيرفر — اتأكد من النت وجرّب تاني."); });
+  }
+  form.onsubmit = function (e) { e.preventDefault(); send(inp.value); };
+
+  function mount() { document.body.appendChild(host); }
+  if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
+})();
+</script>
+
 </body>
 </html>
