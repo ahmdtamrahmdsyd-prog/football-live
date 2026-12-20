@@ -1,0 +1,159 @@
+name: Build official APK v10
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-apk10.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the Android project
+        run: |
+          F=$(ls ci/payload-*.b64 | sort -V | tail -1)
+          echo "payload: $F"
+          base64 -d "$F" | tar xz -C .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Prepare signing key
+        env:
+          SECRET_PW: ${{ secrets.KORA_STORE_PASSWORD2 }}
+        run: |
+          set -e
+          KS=app/kora.keystore
+          echo "keystore present: $(ls -l $KS || echo missing)"
+          if [ -n "$SECRET_PW" ] && keytool -list -keystore "$KS" -storepass "$SECRET_PW" -alias kora > /dev/null 2>&1; then
+            echo "RESULT: repo keystore opens with the CI secret"
+            echo "KORA_STORE_PASSWORD=$SECRET_PW" >> "$GITHUB_ENV"
+          else
+            echo "RESULT: secret does not open the repo keystore -> generating a fresh key for this build"
+            PW=$(head -c 40 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28)
+            keytool -genkeypair -keystore "$KS" -alias kora -keyalg RSA -keysize 2048 -validity 10000               -storepass "$PW" -keypass "$PW" -dname "C=EG, O=Football Live, OU=App, CN=Football Live"
+            echo "KORA_STORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            mkdir -p signing && cp "$KS" signing/kora.keystore && printf '%s' "$PW" > signing/kora-password.txt
+            echo "GENERATED=1" >> "$GITHUB_ENV"
+          fi
+          keytool -list -keystore "$KS" -storepass "$(grep KORA_STORE_PASSWORD "$GITHUB_ENV" | cut -d= -f2-)" -alias kora | tail -3
+
+      - name: Build release APK
+        env:
+          KORA_KEY_ALIAS: kora
+          KORA_KEY_PASSWORD: ${{ env.KORA_STORE_PASSWORD }}
+        run: |
+          set -e
+          echo "alias check:"
+          gradle :app:assembleRelease --no-daemon
+
+      - name: Save the generated key
+        if: env.GENERATED == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key-generated-in-ci
+          path: signing
+      - name: Verify signature
+        run: |
+          APK=app/build/outputs/apk/release/*.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs $APK | head -6
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/FOOTBALL-LIVE.apk
+          sha256sum out/FOOTBALL-LIVE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/FOOTBALL-LIVE.apk
+      - name: Publish APK to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Football Live - latest
+          files: out/FOOTBALL-LIVE.apk
+          fail_on_unmatched_files: true
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot the phone and open the app
+        id: emu
+        continue-on-error: true
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p shots
+            adb shell wm size 720x1612
+            adb shell wm density 320
+            { echo "== devices"; adb devices; echo "== install"; adb install -r out/FOOTBALL-LIVE.apk; echo "exit=$?"; } 2>&1 | tee shots/install.txt
+            adb shell am force-stop com.mohmed.kora
+            adb logcat -c
+            { echo "== start"; adb shell am start -W -n com.mohmed.kora/.MainActivity; echo "exit=$?"; } 2>&1 | tee shots/start.txt
+            adb shell am force-stop com.mohmed.kora
+            adb logcat -c
+            adb shell am start -W -n com.mohmed.kora/.MainActivity > shots/start.txt 2>&1 || true
+            for i in 1 2 3 4 5 6 7 8; do adb exec-out screencap -p > shots/f$i.png || true; sleep 0.45; done
+            sleep 4
+            adb exec-out screencap -p > shots/t6.png || true
+            sleep 6
+            adb exec-out screencap -p > shots/t12.png || true
+            sleep 8
+            adb exec-out screencap -p > shots/home.png || true
+            sleep 6
+            adb exec-out screencap -p > shots/home2.png || true
+            adb logcat -d | grep -E 'KORAAPP|AndroidRuntime|FATAL|chromium' > shots/logcat.txt || true
+            echo "== crashes"; grep -c FATAL shots/logcat.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-proof
+          path: shots
+      - name: Publish emulator screenshots to the latest release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: |
+            shots/home.png
+            shots/home2.png
+            shots/t6.png
+            shots/t12.png
+            shots/f1.png
+            shots/f2.png
+            shots/f3.png
+            shots/f4.png
+            shots/f5.png
+            shots/install.txt
+            shots/start.txt
+            shots/logcat.txt
+          fail_on_unmatched_files: false
