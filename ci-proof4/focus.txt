@@ -1,0 +1,1 @@
+  mCurrentFocus=Window{839f52d u0 com.mohmed.kora/com.mohmed.kora.MainActivity}
